@@ -15,13 +15,13 @@ The customer mobile client for **Lumos Store**, built with Flutter for Android. 
 
 - [Project Overview](#project-overview)
 - [Features](#features)
-  - [Shopping](#shopping)
+  - [Shopping Experience](#shopping-experience)
   - [Authentication](#authentication)
-  - [Profile and Account](#profile-and-account)
+  - [User Profile](#user-profile)
   - [App Update System](#app-update-system)
 - [Technology Stack](#technology-stack)
 - [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
+- [Installation and Setup](#installation-and-setup)
 - [API Configuration](#api-configuration)
 - [Build and Release](#build-and-release)
 - [Permissions](#permissions)
@@ -55,41 +55,43 @@ flowchart LR
 
 ## Features
 
-### Shopping
+### Shopping Experience
 
 | Area | What is implemented |
 |---|---|
-| Home | Banner carousel, category shortcuts, flash offers, best sellers, and a new-arrivals grid loaded from one `/mobile/home` request. Pull-to-refresh and an error retry state. |
-| Search | Debounced server search for products and categories; selecting a category or submitting a query opens the shop filtered accordingly. |
-| Shop | Full catalog with an inline search field and category filter chips. |
-| Product detail | Swipeable image gallery with pinch-to-zoom, size/color variants, variant-aware price and stock, quantity selector, wishlist toggle, description/specifications/shipping tabs, related products, Add to Cart, and Buy Now. |
-| Cart | Works for guests with local persistence and syncs to the server after sign-in; quantity controls, free-delivery progress, delivery fee, and a checkout summary. |
-| Checkout | Three steps (Contact, Delivery, Payment), autofills saved profile data, supports promo codes, Cash on Delivery, and Bank Transfer with a slip picker (see [Known Limitations](#known-limitations)). Draft progress is saved locally and restored if checkout is interrupted. |
-| Order success | Confirmation screen with the generated order ID and a return-to-shopping action. |
-| My orders | Order history with status badges, detail view, progress timeline, and cancellation actions for eligible orders. |
-| Order tracking | Track by order number. Signed-in customers are identified by session; guests must enter the phone number used at checkout. |
-| Cancellation | Guest or signed-in cancellation for `Pending`, `Confirmed`, or `Processing` orders. Paid bank-transfer orders become approval requests; other eligible orders cancel immediately. WhatsApp cancellation assistance is available with a pre-filled message. |
-| Wishlist | Server-backed wishlist for signed-in customers, reachable from the account area. |
-| Support | WhatsApp support, contact email, order lookup, and a cancellation assistant using the seller number and support email from site settings. |
+| Home Screen | Auto-advancing banner carousel with tap navigation, category shortcuts, flash offers, best sellers, and a 2-column new-arrivals grid loaded from `/mobile/home`. Pull-to-refresh and an error retry state. |
+| Categories & Banners | Horizontal category carousel and hero banners with deep-link style route parsing into shop/product/track/cart views. |
+| Brands | `/mobile/home` returns featured brands and `ProductDetailScreen` displays the product's brand name when populated; `ShopScreen` does not yet include a dedicated brand filter or brands directory. |
+| Search and Filtering | Debounced (300ms) server search (`SearchScreen`) for products and categories, plus `ShopScreen` with inline search and category filter chips. |
+| Product Browsing & Details | Swipeable image gallery with pinch-to-zoom, size/color variants, variant-aware price and stock, quantity selector, wishlist toggle, description/specifications/shipping tabs, related products, Add to Cart, and Buy Now. |
+| Flash Offers, Best Sellers & New Arrivals | Dedicated sections on `HomeScreen` driven by `/mobile/home`. |
+| Shopping Cart | Works for guests with local persistence (`SharedPreferences`) and syncs to the server after sign-in; quantity controls, free-delivery progress, delivery fee, and a checkout summary. |
+| Guest & Authenticated Checkout | Three-step checkout (`1. Contact`, `2. Delivery`, `3. Payment & Review`), autofills saved profile data, supports promo codes (`/coupons/validate`), Cash on Delivery, and Bank Transfer with a slip picker (see [Known Limitations](#known-limitations)). Draft progress is saved locally and restored if checkout is interrupted. |
+| Order Placement & Success | Submits to `/checkout`, clears cart and checkout draft, and displays `OrderSuccessScreen` with the generated order ID. |
+| Order History & Order Details | Order history (`MyOrdersScreen`) with search, status filter pills, pagination, 5-step progress bar, and detail view (`OrderDetailScreen`) with itemized breakdown and cancellation actions. |
+| Order Tracking | Track by order number (`TrackOrderScreen`). Signed-in customers are identified by session; guests enter the phone number used at checkout. |
+| WhatsApp Order Cancellation Requests | In-app cancellation for `Pending`, `Confirmed`, or `Processing` orders (paid bank transfers submit an approval request), plus a WhatsApp cancellation assistant in `SupportScreen` that verifies the order and opens a pre-filled WhatsApp message. |
+| Wishlist | Server-backed wishlist (`WishlistScreen`) for signed-in customers, reachable from the account area. |
 
 ### Authentication
 
-- Email and password sign-in and sign-up.
-- Native Google Sign-In: the app obtains a Google ID token and exchanges it with `/mobile/auth/social`.
-- Session restoration on launch from locally stored token and profile data.
+- Email and password sign-in (`LoginScreen`) and sign-up (`SignupScreen`).
+- Native Google Sign-In (`google_sign_in` v7): obtains a Google ID token and exchanges it with `/mobile/auth/social`.
+- Session restoration on launch from locally stored token and profile data (`StartupGate` + `GET /auth/me`).
+- Guest User Support: browse catalog, manage a local guest cart, complete guest checkout, track guest orders by order number + phone, and verify guest orders for WhatsApp cancellation without signing in.
 - Password recovery inside the app:
-  1. Enter an email to request a code.
-  2. Enter the 6-digit code on the OTP screen, with a 60-second resend cooldown.
-  3. Set a new password using the returned reset token.
+  1. `ForgotPasswordScreen`: enter email to request a 6-digit OTP (`POST /auth/forgot-password`).
+  2. `OtpVerificationScreen`: enter the 6-digit code with a 60-second resend cooldown (`POST /auth/verify-reset-otp`).
+  3. `ResetPasswordScreen`: set a new password (8+ chars, upper/lowercase, number) using the returned reset token (`POST /auth/reset-password`).
 - Automatic profile refresh when the app returns to the foreground.
 - Sign-out clears the local session and resets cart and wishlist sync.
 
-### Profile and Account
+### User Profile
 
-- Account dashboard with profile header, saved-shipping indicator, and quick links to orders, wishlist, and tracking.
-- Editable name, phone, delivery address, city, and postal code. Saved values autofill checkout.
-- Guest account view with prompts to sign in or create an account.
-- Five-tab navigation: **Home**, **Shop**, **Cart**, **Orders**, and **Profile**.
+- **Profile Management (`AccountScreen` & `ProfileScreen`):** Account dashboard with profile header, saved-shipping indicator, quick links to orders, wishlist, and tracking, and editable name, phone, delivery address, city, and postal code (`PUT /auth/profile`).
+- **Saved Delivery Information:** Saved profile fields autofill the checkout contact and delivery steps.
+- **Order History:** Direct access to `MyOrdersScreen` and `TrackOrderScreen` from the account tab and bottom navigation.
+- **WhatsApp Support (`SupportScreen`):** Direct WhatsApp support chat, contact email, order lookup, and WhatsApp order cancellation assistant backed by `/settings`.
 
 ### App Update System
 
@@ -181,17 +183,23 @@ E-commerce-mobile/
 │       ├── app_icon.png
 │       ├── auth_background.jpg
 │       └── google_logo.png
-├── android/                       # Android host project, manifest, signing, installer channel
-├── ios/                           # iOS Runner scaffold (not release-configured)
+├── android/
+│   ├── app/
+│   │   ├── build.gradle.kts         # App ID, SDK versions, release signing config
+│   │   └── src/main/
+│   │       ├── AndroidManifest.xml  # Permissions, FileProvider, intent queries
+│   │       └── kotlin/.../MainActivity.kt # MethodChannel for APK verification & install
+│   └── key.properties               # Release keystore configuration (gitignored)
+├── ios/                             # Default iOS Runner scaffold (no Podfile; not release-configured)
 ├── test/
-│   ├── app_update_manager_test.dart
-│   └── widget_test.dart
-└── pubspec.yaml
+│   ├── app_update_manager_test.dart # Update manager & dialog unit/widget tests
+│   └── widget_test.dart             # App shell & checkout smoke tests
+└── pubspec.yaml                     # Package name (lumos_store), version (1.0.4+5), dependencies
 ```
 
 ---
 
-## Getting Started
+## Installation and Setup
 
 ### Prerequisites
 
@@ -200,14 +208,26 @@ E-commerce-mobile/
 - JDK 17 for the Android build.
 - Internet access to the production API, or a deployment of the web project with the same API contract.
 
-### Install dependencies
+### 1. Clone the repository
 
 ```bash
+git clone <repository-url>
 cd E-commerce-mobile
+```
+
+### 2. Install dependencies
+
+```bash
 flutter pub get
 ```
 
-### Run on an Android emulator
+### 3. Configure required settings
+
+- **API base URL:** `lib/services/api_service.dart` points to `https://lumosstore.vercel.app/api`. Update `ApiService.baseUrl` only if targeting a different backend deployment.
+- **Google Sign-In:** `lib/providers/auth_provider.dart` initializes `GoogleSignIn` with the project's public Web Client ID (`serverClientId`).
+- **Release signing (for release APKs only):** Ensure `android/key.properties` or the `ANDROID_KEYSTORE_*` environment variables are configured.
+
+### 4. Run on an Android emulator
 
 1. Create an AVD in Android Studio (**Device Manager → Create device**) or with `avdmanager`.
 2. List available emulators:
@@ -235,7 +255,7 @@ If more than one device is attached, select the emulator explicitly:
 flutter run -d emulator-5554
 ```
 
-### Run on a physical Android device
+### 5. Run on a physical Android device
 
 1. Enable **Developer options** and **USB debugging** on the phone.
 2. Connect it over USB and authorize the computer when prompted.
@@ -428,6 +448,10 @@ Declared in `android/app/src/main/AndroidManifest.xml`:
 No camera, microphone, contacts, location, or broad storage permissions are requested. Bank-slip selection uses the system image picker.
 
 The app also uses the standard Google Sign-In and `url_launcher` integrations, which rely on the platform browser or installed apps.
+
+### iOS permissions
+
+`ios/Runner/Info.plist` currently contains only the default Flutter template keys. No custom iOS usage descriptions (such as `NSPhotoLibraryUsageDescription` for `image_picker`), Google Sign-In URL schemes (`CFBundleURLTypes`), or `LSApplicationQueriesSchemes` (for WhatsApp/HTTPS) are configured.
 
 ---
 
